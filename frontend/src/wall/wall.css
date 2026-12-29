@@ -242,6 +242,76 @@ dialog::backdrop {
   color: var(--wall-accent);
 }
 
+/* adding a card */
+.stack {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.stack.wide {
+  gap: 18px;
+  justify-items: stretch;
+}
+.file {
+  position: relative;
+}
+.file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.preview {
+  margin: 0 auto;
+  max-height: 60dvh;
+  box-shadow: 0 2px 10px rgb(31 29 26 / 0.16);
+}
+.field {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+}
+.field > * {
+  font-weight: 400;
+}
+.field > #about {
+  font-weight: 700;
+}
+.field input,
+.field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--wall-muted);
+  border-radius: 8px;
+  background: var(--wall-card);
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.check input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  accent-color: var(--wall-ink);
+}
+.own {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.own img {
+  width: 96px;
+  height: 72px;
+  object-fit: contain;
+  background: var(--wall-card);
+}
+
 @media (min-width: 640px) {
   .grid {
     columns: 3;
