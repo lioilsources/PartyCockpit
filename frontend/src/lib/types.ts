@@ -16,6 +16,11 @@ export type Party = {
   /** Party box defaults (D20); absent elsewhere. */
   box?: { scale: number };
   autoLive: boolean;
+  /** A wall collects handwritten cards (D23); themes are its topics, [] on a party. */
+  kind: 'party' | 'wall';
+  themes: string[];
+  /** The line under a wall (PC_WALL_FOOTER). */
+  footer?: string;
 };
 
 /** Animation presets (backend providers/animate.go). */
@@ -39,7 +44,7 @@ export type AssetStatus = 'processing' | 'pending' | 'approved' | 'rejected' | '
 export type Asset = {
   id: string;
   guestId: string;
-  kind: 'restyle' | 'sticker' | 'upload' | 'live' | 'dance';
+  kind: 'restyle' | 'sticker' | 'upload' | 'live' | 'dance' | 'card';
   srcId?: string;
   file?: string;
   meta: {
@@ -56,6 +61,10 @@ export type Asset = {
     motion?: string;
     motionLabel?: string;
     photo?: string;
+    /** Cards (D23): the topic and the photo's size. */
+    theme?: string;
+    w?: number;
+    h?: number;
   };
   /** Approved LivePortrait loop of this photo (show queue only, M4). */
   live?: string;

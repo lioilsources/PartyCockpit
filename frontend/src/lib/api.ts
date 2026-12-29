@@ -26,7 +26,7 @@ async function req<T>(method: string, path: string, body?: unknown, token?: stri
   } catch {
     /* not json */
   }
-  if (!r.ok) throw new ApiError(r.status, data?.error ?? `Chyba ${r.status}`, data);
+  if (!r.ok) throw new ApiError(r.status, data?.error ?? `HTTP ${r.status}`, data);
   return data as T;
 }
 
@@ -43,13 +43,13 @@ export const api = {
       body: JSON.stringify(body),
     });
     const data = await r.json().catch(() => null);
-    if (!r.ok) throw new ApiError(r.status, data?.error ?? `Chyba ${r.status}`);
+    if (!r.ok) throw new ApiError(r.status, data?.error ?? `HTTP ${r.status}`);
     return data as T;
   },
   adminGet: async <T>(p: string, adminToken: string) => {
     const r = await fetch(p, { headers: { 'X-Admin-Token': adminToken } });
     const data = await r.json().catch(() => null);
-    if (!r.ok) throw new ApiError(r.status, data?.error ?? `Chyba ${r.status}`);
+    if (!r.ok) throw new ApiError(r.status, data?.error ?? `HTTP ${r.status}`);
     return data as T;
   },
 };
