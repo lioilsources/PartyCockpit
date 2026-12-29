@@ -111,7 +111,7 @@ func (s *Server) StartURL() string {
 	return "http://localhost:" + port
 }
 
-// openParty is the newest party that has not ended.
+// openParty is the newest party that has not ended; walls are not for the box (D23).
 func (s *Server) openParty(ctx context.Context) (store.Party, bool) {
 	ps, err := s.Store.Parties(ctx) // newest first
 	if err != nil {
@@ -119,7 +119,7 @@ func (s *Server) openParty(ctx context.Context) (store.Party, bool) {
 	}
 	now := s.Store.Now().UnixMilli()
 	for _, p := range ps {
-		if p.EndsAt > now {
+		if p.Kind == store.KindParty && p.EndsAt > now {
 			return p, true
 		}
 	}

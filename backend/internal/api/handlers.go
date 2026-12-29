@@ -43,10 +43,24 @@ func (s *Server) createParty(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Name string `json:"name"`
+		Name   string   `json:"name"`
+		Kind   string   `json:"kind"`
+		Themes []string `json:"themes"`
 	}
-	readJSON(r, &in)
+	err := readJSON(r, &in)
 	name := clean(in.Name, 60)
+	if in.Kind == store.KindWall {
+		if err != nil {
+			writeErr(w, 400, "bad json")
+			return
+		}
+		s.createWall(w, r, name, in.Themes)
+		return
+	}
+	if s.Cfg.WallOnly || (in.Kind != "" && in.Kind != store.KindParty) {
+		writeErr(w, 400, "kind: party|wall")
+		return
+	}
 	if name == "" {
 		name = "Party"
 	}
@@ -55,6 +69,10 @@ func (s *Server) createParty(w http.ResponseWriter, r *http.Request) {
 		serverErr(w, r, err)
 		return
 	}
+	s.writeCreated(w, r, p)
+}
+
+func (s *Server) writeCreated(w http.ResponseWriter, r *http.Request, p store.Party) {
 	pub, _ := s.publicParty(r, p)
 	writeJSON(w, 201, map[string]any{"party": pub, "cockpitToken": p.CockpitToken, "stageKey": p.StageKey})
 }
@@ -86,9 +104,19 @@ type PublicParty struct {
 	IceServers json.RawMessage `json:"iceServers"`
 	// Box: stage defaults on a party box (D20); absent elsewhere.
 	Box *BoxInfo `json:"box,omitempty"`
+	// Footer: the line under a wall (PC_WALL_FOOTER, D23).
+	Footer string `json:"footer,omitempty"`
 }
 
-func (s *Server) joinURL(r *http.Request, code string) string {
+// joinPath is where a phone goes to take part.
+func joinPath(p store.Party) string {
+	if p.Kind == store.KindWall {
+		return "/wall/" + p.Code + "/add"
+	}
+	return "/join/" + p.Code
+}
+
+func (s *Server) joinURL(r *http.Request, path string) string {
 	base := s.Cfg.PublicURL
 	if base == "" && isLoopbackHost(r.Host) {
 		// the stage on the box or laptop asks over localhost; phones need the LAN address
@@ -101,14 +129,17 @@ func (s *Server) joinURL(r *http.Request, code string) string {
 		}
 		base = scheme + "://" + r.Host
 	}
-	return base + "/join/" + code
+	return base + path
 }
 
 func (s *Server) publicParty(r *http.Request, p store.Party) (PublicParty, error) {
 	sc, err := s.Store.Scene(r.Context(), p.Code)
-	pub := PublicParty{Party: p, JoinURL: s.joinURL(r, p.Code), Scene: sc, Clients: s.Hub.Counts(p.Code), IceServers: s.Cfg.ICEServers}
+	pub := PublicParty{Party: p, JoinURL: s.joinURL(r, joinPath(p)), Scene: sc, Clients: s.Hub.Counts(p.Code), IceServers: s.Cfg.ICEServers}
 	if s.Cfg.Box {
 		pub.Box = &BoxInfo{Scale: s.Cfg.StageScale}
+	}
+	if p.Kind == store.KindWall {
+		pub.Footer = s.Cfg.WallFooter
 	}
 	return pub, err
 }
@@ -138,6 +169,11 @@ func (s *Server) patchParty(w http.ResponseWriter, r *http.Request, p store.Part
 		writeErr(w, 400, "bad json")
 		return
 	}
+	if p.Kind == store.KindWall {
+		s.patchWall(w, r, p, in)
+		return
+	}
+	in.Themes = nil // walls only
 	if in.Mode != nil && *in.Mode != "strict" && *in.Mode != "relaxed" {
 		writeErr(w, 400, "mode: strict|relaxed")
 		return
@@ -192,16 +228,23 @@ func (s *Server) createGuest(w http.ResponseWriter, r *http.Request, p store.Par
 	}
 	readJSON(r, &in)
 	nick := clean(in.Nickname, 24)
+	limit := maxGuests
+	if p.Kind == store.KindWall {
+		limit = maxWallGuests
+		if nick == "" {
+			nick = "Ally"
+		}
+	}
 	if nick == "" {
 		writeErr(w, 400, "zadej přezdívku")
 		return
 	}
-	if n, err := s.Store.GuestCount(r.Context(), p.Code); err != nil || n >= maxGuests {
+	if n, err := s.Store.GuestCount(r.Context(), p.Code); err != nil || n >= limit {
 		writeErr(w, 409, "party je plná")
 		return
 	}
 	// two "Žofie" can't be told apart on the stage or in the recap
-	if taken, _ := s.Store.NicknameTaken(r.Context(), p.Code, nick); taken {
+	if taken, _ := s.Store.NicknameTaken(r.Context(), p.Code, nick); taken && p.Kind != store.KindWall {
 		suggest := ""
 		base := string([]rune(nick)[:min(len([]rune(nick)), 21)])
 		for i := 2; i < 100 && suggest == ""; i++ {
@@ -450,7 +493,7 @@ func (s *Server) reorderQueue(w http.ResponseWriter, r *http.Request, p store.Pa
 
 func (s *Server) pushQueue(ctx context.Context, code string) {
 	if q, err := s.Store.StageQueue(ctx, code); err == nil {
-		s.Hub.Broadcast(code, hub.Msg{Type: "queue", Data: publicQueue(q)}, hub.Stage, hub.Cockpit)
+		s.Hub.Broadcast(code, hub.Msg{Type: "queue", Data: publicQueue(q)}, hub.Stage, hub.Cockpit, hub.Viewer)
 	}
 }
 
@@ -464,6 +507,9 @@ type cockpitState struct {
 }
 
 func (s *Server) cockpitPayload(ctx context.Context, p store.Party) (cockpitState, error) {
+	if p.Kind == store.KindWall {
+		return s.wallPayload(ctx, p)
+	}
 	var st cockpitState
 	var err error
 	if st.Assets, err = s.Store.Assets(ctx, p.Code); err != nil {

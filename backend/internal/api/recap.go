@@ -75,7 +75,7 @@ func (s *Server) recap(w http.ResponseWriter, r *http.Request, p store.Party) {
 }
 
 func (s *Server) recapURL(r *http.Request, code string) string {
-	return strings.Replace(s.joinURL(r, code), "/join/", "/recap/", 1)
+	return strings.Replace(s.joinURL(r, "/join/"+code), "/join/", "/recap/", 1)
 }
 
 // recapZip streams every approved file plus the stickers as text.

@@ -65,6 +65,8 @@ type Server struct {
 	pmu       sync.Mutex
 	pairUntil map[string]time.Time // party → the box shows the pairing QR until (D20)
 
+	cardMu sync.Mutex // one card at a time: decoding is memory hungry, and the caps stay exact (D23)
+
 	gmu   sync.Mutex
 	draws map[string][]string // party → guest ids of the last lottery draw
 	games map[string]*game    // party → the intermission game in progress
@@ -148,6 +150,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/parties/{code}/recap.zip", s.party(s.recapZip))
 	mux.HandleFunc("GET /files/{code}/{name}", s.serveFile)
 
+	// walls (D23)
+	mux.HandleFunc("POST /api/parties/{code}/guests/{gid}/cards", s.guestWrite(s.createCard))
+	mux.HandleFunc("PUT /api/parties/{code}/assets/{id}/theme", s.cockpit(s.setCardTheme))
+
 	// cockpit
 	mux.HandleFunc("GET /api/parties/{code}/cockpit", s.cockpit(s.cockpitState))
 	mux.HandleFunc("POST /api/parties/{code}/cockpit/ticket", s.cockpit(s.issueTicket))
@@ -201,6 +207,9 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /ws/parties/{code}", s.ws)
 	mux.HandleFunc("GET /cockpit/{code}", s.cockpitPage)
 	mux.HandleFunc("GET /", s.spa)
+	if s.Cfg.WallOnly {
+		return securityHeaders(wallHeaders(logRequests(wallGate(mux))))
+	}
 	return securityHeaders(logRequests(mux))
 }
 
@@ -208,9 +217,6 @@ func (s *Server) Routes() http.Handler {
 // until it has been checked on a real stage (Pixi, WebGL, the AudioWorklet from
 // a blob URL); switch the header name to enforce it (D19).
 func securityHeaders(next http.Handler) http.Handler {
-	const csp = "default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; " +
-		"img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; " +
-		"font-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
@@ -220,6 +226,10 @@ func securityHeaders(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+const csp = "default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; " +
+	"img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; " +
+	"font-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'"
 
 // ── middleware ─────────────────────────────────────────────────────────────
 
@@ -234,6 +244,10 @@ func (s *Server) party(h partyHandler) http.HandlerFunc {
 			return
 		} else if err != nil {
 			serverErr(w, r, err)
+			return
+		}
+		if !s.kindAllows(p, r.Pattern) {
+			writeErr(w, 404, "party nenalezena")
 			return
 		}
 		h(w, r, p)
@@ -349,13 +363,22 @@ func readJSON(r *http.Request, v any) error {
 
 func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 	p, err := s.Store.Party(r.Context(), r.PathValue("code"))
-	if err != nil {
+	if err != nil || (s.Cfg.WallOnly && p.Kind != store.KindWall) {
 		writeErr(w, 404, "party nenalezena")
 		return
 	}
 	role := hub.Role(r.URL.Query().Get("role"))
 	peer := hub.Peer{ID: "p" + randHex(6), Role: role, IP: s.clientIP(r)}
+	if !kindRole(p, role) {
+		writeErr(w, 400, "role not available here")
+		return
+	}
 	switch role {
+	case hub.Viewer:
+		if s.Hub.Count(p.Code, func(c hub.Peer) bool { return c.Role == hub.Viewer && c.IP == peer.IP }) >= maxGuestSocketsPerIP {
+			writeErr(w, 429, "z tohohle zařízení je otevřeno moc oken")
+			return
+		}
 	case hub.Stage:
 		// the stage sees and calls every live camera: it needs its key (D19)
 		if !eq(r.URL.Query().Get("key"), p.StageKey) {
@@ -390,7 +413,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	default:
-		writeErr(w, 400, "role must be stage|cockpit|guest|streamer")
+		writeErr(w, 400, "role must be stage|cockpit|guest|streamer|viewer")
 		return
 	}
 	conn, err := websocket.Accept(w, r, s.acceptOptions())
@@ -421,12 +444,15 @@ func (s *Server) helloFor(r *http.Request, p store.Party, role hub.Role) ([]hub.
 		return nil, err
 	}
 	msgs := []hub.Msg{{Type: "party", Data: pub}}
-	if role == hub.Stage || role == hub.Cockpit {
+	if role == hub.Stage || role == hub.Cockpit || role == hub.Viewer {
 		q, err := s.Store.StageQueue(ctx, p.Code)
 		if err != nil {
 			return nil, err
 		}
 		msgs = append(msgs, hub.Msg{Type: "queue", Data: publicQueue(q)})
+	}
+	if role == hub.Viewer {
+		return msgs, nil
 	}
 	if snap := s.DJfy.Snapshot(p.Code); snap != nil {
 		msgs = append(msgs, hub.Msg{Type: "music", Data: snap})
@@ -449,6 +475,10 @@ func (s *Server) spa(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "frontend not built (make web)", http.StatusNotFound)
 		return
 	}
+	if strings.HasPrefix(r.URL.Path, "/wall/") {
+		s.wallPage(w, r)
+		return
+	}
 	name := strings.TrimPrefix(r.URL.Path, "/")
 	if name != "" {
 		if f, err := s.Web.Open(name); err == nil {
@@ -462,6 +492,10 @@ func (s *Server) spa(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+	}
+	if s.Cfg.WallOnly { // never the party app
+		http.Error(w, "Not found", http.StatusNotFound)
+		return
 	}
 	index := "index.html"
 	if strings.HasPrefix(r.URL.Path, "/react/") {
@@ -505,6 +539,7 @@ func (s *Server) janitor() {
 				slog.Info("janitor purged party", "party", c)
 			}
 		}
+		s.purgeRejectedCards(ctx)
 		time.Sleep(6 * time.Hour)
 	}
 }

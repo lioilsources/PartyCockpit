@@ -85,4 +85,7 @@ CREATE TABLE ideas (
 UPDATE parties SET stage_key = lower(hex(randomblob(16))) WHERE stage_key = '';`,
 	// 4 — /files looks an asset up by its file to check its status (D19)
 	`CREATE INDEX assets_file ON assets(party_code, file);`,
+	// 5 — a wall of handwritten cards is a second kind of party (D23)
+	`ALTER TABLE parties ADD COLUMN kind TEXT NOT NULL DEFAULT 'party';  -- party | wall
+ALTER TABLE parties ADD COLUMN themes TEXT NOT NULL DEFAULT '[]';   -- wall: JSON array of theme names`,
 }

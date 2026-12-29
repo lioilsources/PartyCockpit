@@ -33,7 +33,7 @@ func (s *Server) preflight(w http.ResponseWriter, r *http.Request, p store.Party
 	}
 
 	// network: what the QR on the TV points at
-	join := s.joinURL(r, p.Code)
+	join := s.joinURL(r, joinPath(p))
 	u, _ := url.Parse(join)
 	switch host := u.Hostname(); {
 	case host == "localhost" || host == "127.0.0.1" || host == "::1":
