@@ -21,18 +21,35 @@ WALL_PORT=8099
 WALL_SUBNET=<volný privátní rozsah /24>
 ```
 
-Kontejner běží jako uid 65532 a musí umět do `WALL_DATA` zapisovat:
+Kontejner musí umět do `WALL_DATA` zapisovat. Buď nastav `WALL_USER=<uid>:<gid>` vlastníka
+adresáře (`id -u`, `id -g`), nebo nech výchozí uid 65532 a adresář mu předej
+(`sudo chown 65532:65532 <WALL_DATA>`):
 
 ```sh
-mkdir -p <WALL_DATA> && sudo chown 65532:65532 <WALL_DATA>
+mkdir -p <WALL_DATA>
 docker compose --env-file <WALL_ENV> -f deploy/wall/docker-compose.yml up -d --build
 curl -s http://127.0.0.1:8099/healthz     # ok
 ```
+
+### Bez buildu na serveru
+
+Slabší server obraz stavět nemusí. Doma `make web` a pak binárka pro Linux:
+
+```sh
+cd backend && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+  go build -trimpath -ldflags="-s -w" -o ../dist/wall/partycockpit ./cmd/partycockpit
+```
+
+Na server do jednoho adresáře zkopíruj binárku, `deploy/wall/Dockerfile`
+a `deploy/wall/docker-compose.yml`. Do nastavení (tady `.env` vedle nich) přidej
+`WALL_CONTEXT=.` a `WALL_DOCKERFILE=Dockerfile`, pak `docker compose up -d --build`.
 
 ## 2. https přes Cloudflare Tunnel
 
 `cloudflared` na stejném stroji, cíl `http://127.0.0.1:8099`; HTTP i WebSocket projdou.
 Běží-li `cloudflared` v kontejneru, připoj ho do sítě `wall_default` a cíl je `http://wall:8098`.
+Nebo `cloudflared` přímo z tohoto Compose: do `./cloudflared/` (jinam přes `WALL_TUNNEL`) dej
+`config.yml` a přihlašovací soubor tunelu a spouštěj s `--profile tunnel`.
 Port nevystavuj do sítě: instance věří hlavičkám proxy (`PC_TRUST_PROXY=1`), podle kterých
 počítá limity na IP.
 
@@ -66,11 +83,11 @@ Výměna tokenu, když odkaz na schvalování unikl (starý hned přestane plati
 curl -X POST https://<WALL_HOST>/api/parties/<KÓD>/cockpit/rotate -H 'Authorization: Bearer <cockpitToken>'
 ```
 
-Záloha (databáze i fotky jsou v `WALL_DATA`):
+Záloha (databáze i fotky jsou v `WALL_DATA`; patří-li uid 65532, příkazy s ní chtějí `sudo`):
 
 ```sh
 docker compose --env-file <WALL_ENV> -f deploy/wall/docker-compose.yml stop
-sudo tar -czf wall-backup.tar.gz -C <WALL_DATA> .
+tar -czf wall-backup.tar.gz -C <WALL_DATA> .
 docker compose --env-file <WALL_ENV> -f deploy/wall/docker-compose.yml start
 ```
 
@@ -78,7 +95,7 @@ Smazání zdi, nevratně, i s fotkami. Zeď se označí jako dávno skončená a
 
 ```sh
 docker compose --env-file <WALL_ENV> -f deploy/wall/docker-compose.yml stop
-sudo sqlite3 <WALL_DATA>/partycockpit.db "UPDATE parties SET ends_at = 1 WHERE code = '<KÓD>'"
+sqlite3 <WALL_DATA>/partycockpit.db "UPDATE parties SET ends_at = 1 WHERE code = '<KÓD>'"
 docker compose --env-file <WALL_ENV> -f deploy/wall/docker-compose.yml start
 ```
 

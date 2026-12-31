@@ -4,12 +4,20 @@
 #
 # <WALL_ENV> lives outside the repo; it configures both this file and the container.
 name: wall
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "5m", max-file: "2" }
+
 services:
   wall:
     build:
-      context: ../..
-      dockerfile: deploy/Dockerfile
+      # a server without a checkout: WALL_CONTEXT=. WALL_DOCKERFILE=Dockerfile and a ready binary
+      context: ${WALL_CONTEXT:-../..}
+      dockerfile: ${WALL_DOCKERFILE:-deploy/Dockerfile}
     restart: unless-stopped
+    # must be able to write WALL_DATA; set the uid:gid that owns the directory
+    user: ${WALL_USER:-65532:65532}
     environment:
       PC_ADDR: ":8098"
       PC_DATA_DIR: /data
@@ -28,6 +36,21 @@ services:
     volumes:
       - ${WALL_DATA:?absolute path of the data directory}:/data
     mem_limit: 512m
+    logging: *logging
+
+  # Optional (`--profile tunnel`): the tunnel's config.yml and credentials live on the server only.
+  cloudflared:
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    user: ${WALL_USER:-65532:65532}
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    volumes:
+      - ${WALL_TUNNEL:-./cloudflared}:/etc/cloudflared:ro
+    mem_limit: 128m
+    logging: *logging
+    depends_on: [wall]
+
 networks:
   default:
     ipam:
