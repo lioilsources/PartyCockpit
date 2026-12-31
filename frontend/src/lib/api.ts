@@ -8,6 +8,22 @@ export class ApiError extends Error {
   }
 }
 
+/** Turns a failed answer into a text for the user; null keeps the server's own message. */
+type ErrorText = (status: number, code: string | undefined, message: string | undefined) => string | null;
+let errorText: ErrorText = () => null;
+
+/**
+ * i18n-core plugs its translations in here. The dependency points this way on purpose:
+ * the wall (D23) shares this file and must not carry the party catalogs.
+ */
+export const setErrorText = (f: ErrorText) => {
+  errorText = f;
+};
+
+function apiError(status: number, data: any): ApiError {
+  return new ApiError(status, errorText(status, data?.code, data?.error) ?? data?.error ?? `HTTP ${status}`, data);
+}
+
 async function req<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -26,7 +42,7 @@ async function req<T>(method: string, path: string, body?: unknown, token?: stri
   } catch {
     /* not json */
   }
-  if (!r.ok) throw new ApiError(r.status, data?.error ?? `HTTP ${r.status}`, data);
+  if (!r.ok) throw apiError(r.status, data);
   return data as T;
 }
 
@@ -43,13 +59,13 @@ export const api = {
       body: JSON.stringify(body),
     });
     const data = await r.json().catch(() => null);
-    if (!r.ok) throw new ApiError(r.status, data?.error ?? `HTTP ${r.status}`);
+    if (!r.ok) throw apiError(r.status, data);
     return data as T;
   },
   adminGet: async <T>(p: string, adminToken: string) => {
     const r = await fetch(p, { headers: { 'X-Admin-Token': adminToken } });
     const data = await r.json().catch(() => null);
-    if (!r.ok) throw new ApiError(r.status, data?.error ?? `HTTP ${r.status}`);
+    if (!r.ok) throw apiError(r.status, data);
     return data as T;
   },
 };
