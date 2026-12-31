@@ -312,7 +312,46 @@ dialog::backdrop {
   background: var(--wall-card);
 }
 
+/* review */
+.page.review {
+  max-width: 1100px;
+}
+article {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--wall-line);
+  border-radius: 10px;
+  background: var(--wall-card);
+}
+article p {
+  overflow-wrap: anywhere;
+}
+article > img {
+  margin: 0 auto;
+}
+.waiting > img {
+  width: auto;
+  max-height: 70dvh;
+}
+.small > img {
+  max-height: 180px;
+}
+summary {
+  min-height: 44px;
+  padding: 8px 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 @media (min-width: 640px) {
+  .waiting {
+    grid-template-columns: 3fr 2fr;
+  }
+  .small {
+    grid-template-columns: 220px 1fr;
+  }
   .grid {
     columns: 3;
     column-gap: 24px;
