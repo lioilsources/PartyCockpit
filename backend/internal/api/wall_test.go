@@ -430,6 +430,42 @@ func TestWallClientIPBehindCloudflare(t *testing.T) {
 	}
 }
 
+func TestSmallCard(t *testing.T) {
+	e := newWall(t, nil)
+	gid := e.guest("Mary")
+	var photo bytes.Buffer
+	jpeg.Encode(&photo, image.NewGray(image.Rect(0, 0, 1200, 900)), nil)
+	var a wallCard
+	if c := e.card(gid, photo.Bytes(), map[string]string{"consent": "1"}, &a); c != 201 {
+		t.Fatalf("card: %d", c)
+	}
+	small := "/files/" + e.code + "/" + a.File + "?size=small"
+	if c, _, _ := e.fetch(small); c != 404 {
+		t.Fatalf("small copy of a waiting card: %d, want 404", c)
+	}
+	e.do("POST", e.p("/assets/"+a.ID+"/approve"), nil, nil)
+	for range 2 { // made, then kept
+		c, h, body := e.fetch(small)
+		cfg, _, err := image.DecodeConfig(strings.NewReader(body))
+		if c != 200 || h.Get("Content-Type") != "image/jpeg" || err != nil || cfg.Width != 640 || cfg.Height != 480 {
+			t.Fatalf("small copy: %d %q %dx%d %v", c, h.Get("Content-Type"), cfg.Width, cfg.Height, err)
+		}
+	}
+	if c, _, _ := e.fetch("/files/" + e.code + "/" + a.File + ".small"); c != 404 {
+		t.Errorf("small copy by its own name: %d, want 404", c)
+	}
+	e.do("DELETE", e.p("/queue/"+a.ID), nil, nil)
+	if c, _, _ := e.fetch(small); c != 404 {
+		t.Errorf("small copy after removal: %d, want 404", c)
+	}
+	real := e.srv.Store.Now
+	e.srv.Store.Now = func() time.Time { return real().Add(8 * 24 * time.Hour) }
+	e.srv.purgeRejectedCards(context.Background())
+	if left, _ := filepath.Glob(filepath.Join(e.srv.partyDir(e.code), "*")); len(left) != 0 {
+		t.Errorf("files left after the purge: %v", left)
+	}
+}
+
 func TestJanitorPurgesRejectedCards(t *testing.T) {
 	e := newWall(t, nil)
 	gid := e.guest("Mary")

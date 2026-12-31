@@ -1,5 +1,5 @@
 import { ApiError } from '../lib/api';
-import type { Asset, Party } from '../lib/types';
+import { fileUrl, type Asset, type Party } from '../lib/types';
 
 /** What people read when a request fails. The server's own message is never shown. */
 export function errorText(e: unknown): string {
@@ -18,6 +18,9 @@ export function errorText(e: unknown): string {
       return 'Something went wrong. Please try again.';
   }
 }
+
+/** The smaller copy for the grid; the dialog and the big screen show the full photo. */
+export const smallUrl = (code: string, file?: string) => (file ? `${fileUrl(code, file)}?size=small` : '');
 
 export const NO_WALL = "This wall doesn't exist.";
 

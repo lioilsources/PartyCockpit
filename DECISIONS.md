@@ -356,5 +356,10 @@ Zadání: `Prompts/04-WALL.md`, nasazení `deploy/wall/README.md`.
      team.“; 3. témata Kindness, Courage, Family, Belonging.
 - Nevydaný soubor vrací 404 s `Cache-Control: no-store`: Cloudflare si holou 404
   obrázku pamatuje hodiny a kartička by po schválení nebo „Restore“ na zdi chyběla.
+- Mřížka zdi bere zmenšenou kopii (`/files/…?size=small`, 640 px, vznikne při prvním
+  zobrazení): plné fotky mají půl MB a z domácí linky se načítaly 7 s. Dialog, Review
+  a velká obrazovka ukazují plnou fotku.
+- Sdílení: systémové menu telefonu, jinde kopie odkazu. Odkaz na kartičku je
+  `/wall/<kód>#<id>`.
 - Neověřeno: skutečný telefon a fotoaparát, skutečné rukou psané kartičky,
   Safari, stovky kartiček najednou.

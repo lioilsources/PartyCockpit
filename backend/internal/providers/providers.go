@@ -363,3 +363,20 @@ func Normalise(raw []byte) ([]byte, int, int, error) {
 	}
 	return out.Bytes(), w, h, nil
 }
+
+// Shrink makes a smaller JPEG copy of an already normalised photo, longer side at most side.
+func Shrink(raw []byte, side int) ([]byte, error) {
+	src, _, err := image.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
+	b := src.Bounds()
+	if s := max(b.Dx(), b.Dy()); s > side {
+		dst := image.NewRGBA(image.Rect(0, 0, max(1, b.Dx()*side/s), max(1, b.Dy()*side/s)))
+		draw.CatmullRom.Scale(dst, dst.Bounds(), src, b, draw.Src, nil)
+		src = dst
+	}
+	var out bytes.Buffer
+	err = jpeg.Encode(&out, src, &jpeg.Options{Quality: 82})
+	return out.Bytes(), err
+}
