@@ -37,17 +37,17 @@ func validFileName(code, name string) bool {
 func (s *Server) serveFile(w http.ResponseWriter, r *http.Request) {
 	code, name := strings.ToUpper(r.PathValue("code")), r.PathValue("name")
 	if !validFileName(code, name) {
-		http.NotFound(w, r)
+		fileNotFound(w, r)
 		return
 	}
 	p, err := s.Store.Party(r.Context(), code)
 	if err != nil {
-		http.NotFound(w, r)
+		fileNotFound(w, r)
 		return
 	}
 	if !eq(r.URL.Query().Get("k"), fileKey(p)) {
 		if ok, err := s.Store.FilePublic(r.Context(), code, name); err != nil || !ok {
-			http.NotFound(w, r)
+			fileNotFound(w, r)
 			return
 		}
 	}
@@ -58,14 +58,21 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request) {
 func (s *Server) guestFile(w http.ResponseWriter, r *http.Request, p store.Party, g store.Guest) {
 	name := r.PathValue("name")
 	if !validFileName(p.Code, name) {
-		http.NotFound(w, r)
+		fileNotFound(w, r)
 		return
 	}
 	if ok, err := s.Store.GuestOwnsFile(r.Context(), p.Code, g.ID, name); err != nil || !ok {
-		http.NotFound(w, r)
+		fileNotFound(w, r)
 		return
 	}
 	sendPartyFile(w, r, filepath.Join(s.partyDir(p.Code), name))
+}
+
+// fileNotFound must not be cached: approving (or restoring) an asset makes the same URL
+// valid a moment later, and a CDN in front keeps a bare 404 of an image for hours.
+func fileNotFound(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	http.NotFound(w, r)
 }
 
 func sendPartyFile(w http.ResponseWriter, r *http.Request, path string) {

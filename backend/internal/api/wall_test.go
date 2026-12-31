@@ -236,6 +236,10 @@ func TestCardLifecycle(t *testing.T) {
 	if c, _, _ := e.fetch(pub + "?k=" + key); c != 200 {
 		t.Fatalf("waiting file with the key: %d", c)
 	}
+	// a CDN keeps a bare 404 of an image; approval makes the very same URL valid
+	if _, h, _ := e.fetch(pub); h.Get("Cache-Control") != "no-store" {
+		t.Errorf("waiting file: Cache-Control %q", h.Get("Cache-Control"))
+	}
 	if c, _, _ := e.fetch(e.p("/guests/" + gid + "/files/" + a.File)); c != 200 {
 		t.Fatalf("the author's own file: %d", c)
 	}

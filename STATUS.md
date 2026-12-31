@@ -150,16 +150,17 @@ musí být na VM), Windows build na skutečném Windows, Cloudflare Tunnel.
 |---|---|
 | W0 backend: `kind=wall`, kartičky, socket `viewer`, `PC_WALL_ONLY` | ✅ testy |
 | W1 zeď, W2 přidání z telefonu, W3 schvalování | ✅ Chrome |
-| W4 `deploy/wall` (Compose, runbook) | ✅ napsáno, ⏳ nenasazeno |
+| W4 `deploy/wall` (Compose, runbook) | ✅ nasazeno 31. 12. 2026 |
 | W5 velká obrazovka `/wall/<kód>/screen` | ✅ Chrome |
 
 Ověřeno na mock instanci s `PC_WALL_ONLY=1` v Chrome (telefon 390×844 emulovaný, desktop):
 filtr témat, dialog, nahrání fotky, schválení živě na zdi, změna tématu, odebrání a obnovení,
 CSP bez porušení, party stránky 404, v HTML a skriptech zdi nic z party ani česky.
-**Neověřeno:** skutečný telefon a kartičky, Safari, tunel, Compose stack, stovky kartiček.
+Přes tunel zkontrolováno skriptem: nahrání, schválení živě přes socket, soubory podle stavu, 404 mimo zeď.
+**Neověřeno:** skutečný telefon a kartičky, Safari, stovky kartiček.
 
 ## Další kroky
-0. Zeď: nasadit podle `deploy/wall/README.md` a projít ostrý test z telefonu.
+0. Zeď: projít ostrý test z telefonu.
 1. Vyplnit `.env` (Restyler token, CF Access token) a vyzkoušet s živým Restylerem a DJfy.
 2. Rozhodnout, kde poběží party box. Na JODA je to Compose s portem v LAN (viz `deploy/`).
 3. M3 dokončit: MirrorBooth podle `docs/mirrorbooth-stream.md`, test na LAN s telefony.

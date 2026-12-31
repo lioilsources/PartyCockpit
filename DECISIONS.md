@@ -350,9 +350,11 @@ Zadání: `Prompts/04-WALL.md`, nasazení `deploy/wall/README.md`.
 - Review řadí čekající od nejstarší: nová kartička neposune tlačítka pod prstem.
 - Zamítnutá kartička se maže 7 dní po přidání (ne po zamítnutí), takže starší
   kartičku odebranou ze zdi vrátí „Restore“ jen do nejbližšího úklidu.
-- Odpovědi na otázky (výchozí hodnoty ze zadání, Olin je zatím nepotvrdil):
+- Odpovědi na otázky (Olin 31. 12. 2026):
   1. Compose na domácím serveru za Cloudflare Tunnel, hostname jen v nastavení
      mimo repo; 2. patička „Prototype for discussion. Sample cards written by our
      team.“; 3. témata Kindness, Courage, Family, Belonging.
+- Nevydaný soubor vrací 404 s `Cache-Control: no-store`: Cloudflare si holou 404
+  obrázku pamatuje hodiny a kartička by po schválení nebo „Restore“ na zdi chyběla.
 - Neověřeno: skutečný telefon a fotoaparát, skutečné rukou psané kartičky,
-  Safari, Cloudflare Tunnel, Compose stack, stovky kartiček najednou.
+  Safari, stovky kartiček najednou.
