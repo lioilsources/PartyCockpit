@@ -31,6 +31,8 @@ make styles     # přegeneruje katalog stylů z ../Restyler
 - `backend/internal/glyphs` + `frontend/src/lib/handwriting.ts` — ručně psané vzkazy; `api/game.go` + `stage/scenes/Kruh.svelte` hra
 - `backend/internal/djfy` — klient DJfy relay (SSE + guest zprávy)
 - `backend/internal/gallery` — FineTuneGallery list + disková cache obrázků
+- `backend/internal/api/wall.go`, `store/wall.go`, `frontend/wall.html` + `src/wall` — zeď deklarací (D23),
+  vlastní vstup a bundle; nasazení `deploy/wall/`
 - `frontend/src/stage` — scény (`scenes/*.svelte`), overlaye, PixiJS reakce
 - `frontend/src/lib/beat.ts` — BeatClock (tempo ze serveru / audio / idle), TapTempo
 - `frontend/src/lib/rtc.ts` — Viewer (plátno/Cockpit) a Publisher (telefon); MirrorBooth: `docs/mirrorbooth-stream.md`
@@ -50,6 +52,9 @@ make styles     # přegeneruje katalog stylů z ../Restyler
 - Plátno se připojuje jen se `stage_key`; zápisy hostů končí s `ends_at` a mají limity (D19).
 - Tokeny a klíče nepatří do URL ani logu; `/files` vydá veřejně jen schválené (D19).
 - Migrace, které už vyšly, se needitují; přidává se nová na konec `migrations`.
+- Zeď (`kind=wall`): kartičku nic neupravuje (jen zmenšení a JPEG) a vždy čeká na správce. Stránky zdi jsou
+  anglicky, bez rukopisných fontů, bez textů chyb ze serveru a bez čehokoli z party (importy jen `src/wall`,
+  `src/lib/{api,ws,types}.ts`). Zeď volá jen routy z `wallRoutes`, nemá scény ani plátno.
 - Stage musí přežít výpadek backendu: cache stavu v localStorage, scény jedou dál.
 
 ## Odchylky od plánu

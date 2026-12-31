@@ -66,6 +66,11 @@ func (l *limiter) allow(key string, cost float64) bool {
 // (PC_TRUST_PROXY=1), otherwise any phone could pick its own "IP".
 func (s *Server) clientIP(r *http.Request) string {
 	if s.Cfg.TrustProxy {
+		// a wall is public behind Cloudflare, which appends to a client's own
+		// X-Forwarded-For but always sets this header itself (D23)
+		if ip := r.Header.Get("CF-Connecting-IP"); ip != "" && s.Cfg.WallOnly {
+			return ip
+		}
 		if f := r.Header.Get("X-Forwarded-For"); f != "" {
 			return strings.TrimSpace(strings.Split(f, ",")[0])
 		}

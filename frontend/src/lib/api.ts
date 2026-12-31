@@ -1,5 +1,3 @@
-import { has, t } from './i18n-core';
-
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -10,10 +8,20 @@ export class ApiError extends Error {
   }
 }
 
-/** The server sends a Czech message plus a stable `code`; the code picks the translation. */
+/** Turns a failed answer into a text for the user; null keeps the server's own message. */
+type ErrorText = (status: number, code: string | undefined, message: string | undefined) => string | null;
+let errorText: ErrorText = () => null;
+
+/**
+ * i18n-core plugs its translations in here. The dependency points this way on purpose:
+ * the wall (D23) shares this file and must not carry the party catalogs.
+ */
+export const setErrorText = (f: ErrorText) => {
+  errorText = f;
+};
+
 function apiError(status: number, data: any): ApiError {
-  const key = data?.code ? `err.${data.code}` : '';
-  return new ApiError(status, key && has(key) ? t(key) : (data?.error ?? t('err.http', { status })), data);
+  return new ApiError(status, errorText(status, data?.code, data?.error) ?? data?.error ?? `HTTP ${status}`, data);
 }
 
 async function req<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {

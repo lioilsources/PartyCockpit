@@ -13,6 +13,8 @@ export const party = (over: Partial<Party> = {}): Party => ({
   clients: {},
   iceServers: [],
   autoLive: false,
+  kind: 'party',
+  themes: [],
   ...over,
 });
 

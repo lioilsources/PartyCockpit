@@ -51,6 +51,12 @@ Vývoj: `make dev` pustí backend na :8098 a Vite na :5173 s proxy. Testy: `make
 
 Docker: `docker compose -f deploy/docker-compose.yml --env-file .env up -d --build`
 
+## Zeď deklarací
+
+Druhý druh party (`kind = wall`): lidé vyfotí telefonem rukou psanou kartičku, správce ji
+schválí a objeví se na zdi v prohlížeči nebo na velké obrazovce. Anglicky, bez GPU a bez
+čehokoli z party. Veřejná instance a provoz: [`deploy/wall/README.md`](deploy/wall/README.md).
+
 ## Integrace
 
 | Služba | K čemu | Konfigurace |

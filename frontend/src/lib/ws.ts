@@ -1,5 +1,5 @@
 export type WsMsg = { type: string; data: any };
-export type Role = 'stage' | 'cockpit' | 'guest' | 'streamer';
+export type Role = 'stage' | 'cockpit' | 'guest' | 'streamer' | 'viewer';
 
 export type Socket = {
   /** Sends if connected; signalling is retried by its owner, so drops are fine. */

@@ -79,8 +79,8 @@ func NewID(n int) string {
 // partyAlphabet avoids look-alikes (0/O, 1/I/L) — the code is read off a TV.
 const partyAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
-func newPartyCode() string {
-	b := make([]byte, 5)
+func newPartyCode(n int) string {
+	b := make([]byte, n)
 	rand.Read(b)
 	for i := range b {
 		b[i] = partyAlphabet[int(b[i])%len(partyAlphabet)]
@@ -101,27 +101,42 @@ type Party struct {
 	AutoLive     bool   `json:"autoLive"` // animate every approved photo (M4)
 	CreatedAt    int64  `json:"createdAt"`
 	EndsAt       int64  `json:"endsAt"`
+	// Kind: party, or wall (handwritten cards, D23). Themes is a wall's topic list.
+	Kind   string   `json:"kind"`
+	Themes []string `json:"themes"`
 }
 
-const partyCols = "code, name, mode, loop_mode, cockpit_token, stage_key, djfy_code, auto_live, created_at, ends_at"
+const partyCols = "code, name, mode, loop_mode, cockpit_token, stage_key, djfy_code, auto_live, created_at, ends_at, kind, themes"
 
 func scanParty(r interface{ Scan(...any) error }) (Party, error) {
 	var p Party
-	err := r.Scan(&p.Code, &p.Name, &p.Mode, &p.LoopMode, &p.CockpitToken, &p.StageKey, &p.DJfyCode, &p.AutoLive, &p.CreatedAt, &p.EndsAt)
+	var themes string
+	err := r.Scan(&p.Code, &p.Name, &p.Mode, &p.LoopMode, &p.CockpitToken, &p.StageKey, &p.DJfyCode, &p.AutoLive, &p.CreatedAt, &p.EndsAt, &p.Kind, &themes)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, ErrNotFound
 	}
+	if err != nil {
+		return p, err
+	}
+	p.Themes, err = decodeThemes(themes)
 	return p, err
 }
 
 func (s *Store) CreateParty(ctx context.Context, name string, ttl time.Duration) (Party, error) {
-	now := s.Now()
-	p := Party{Name: name, Mode: "strict", LoopMode: "loop", CockpitToken: NewID(16), StageKey: NewID(16),
-		CreatedAt: now.UnixMilli(), EndsAt: now.Add(ttl).UnixMilli()}
+	return s.createParty(ctx, Party{Name: name, Kind: KindParty, EndsAt: s.Now().Add(ttl).UnixMilli()}, 5)
+}
+
+// createParty fills in the defaults every kind shares and allocates a code.
+func (s *Store) createParty(ctx context.Context, p Party, codeLen int) (Party, error) {
+	p.Mode, p.LoopMode, p.CockpitToken, p.StageKey = "strict", "loop", NewID(16), NewID(16)
+	p.CreatedAt = s.Now().UnixMilli()
+	if p.Themes == nil {
+		p.Themes = []string{}
+	}
 	for range 5 {
-		p.Code = newPartyCode()
-		_, err := s.db.ExecContext(ctx, "INSERT INTO parties("+partyCols+") VALUES(?,?,?,?,?,?,?,?,?,?)",
-			p.Code, p.Name, p.Mode, p.LoopMode, p.CockpitToken, p.StageKey, p.DJfyCode, p.AutoLive, p.CreatedAt, p.EndsAt)
+		p.Code = newPartyCode(codeLen)
+		_, err := s.db.ExecContext(ctx, "INSERT INTO parties("+partyCols+") VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+			p.Code, p.Name, p.Mode, p.LoopMode, p.CockpitToken, p.StageKey, p.DJfyCode, p.AutoLive, p.CreatedAt, p.EndsAt, p.Kind, encodeThemes(p.Themes))
 		if err == nil {
 			_, err = s.db.ExecContext(ctx, "INSERT INTO scene_state(party_code, kind, started_at) VALUES(?, 'slideshow', ?)", p.Code, p.CreatedAt)
 			return p, err
@@ -161,6 +176,8 @@ type PartyPatch struct {
 	DJfyCode *string `json:"djfyCode"`
 	AutoLive *bool   `json:"autoLive"`
 	EndsAt   *int64  `json:"endsAt"` // ms; the handler bounds it
+	// Themes: walls only (D23)
+	Themes *[]string `json:"themes"`
 }
 
 func (s *Store) UpdateParty(ctx context.Context, code string, p PartyPatch) error {
@@ -178,7 +195,12 @@ func (s *Store) UpdateParty(ctx context.Context, code string, p PartyPatch) erro
 	if p.EndsAt != nil {
 		_, endErr = s.db.ExecContext(ctx, "UPDATE parties SET ends_at = ? WHERE code = ?", *p.EndsAt, code)
 	}
-	return errors.Join(set("name", p.Name), set("mode", p.Mode), set("loop_mode", p.LoopMode), set("djfy_code", p.DJfyCode), autoErr, endErr)
+	var themes *string
+	if p.Themes != nil {
+		t := encodeThemes(*p.Themes)
+		themes = &t
+	}
+	return errors.Join(set("themes", themes), set("name", p.Name), set("mode", p.Mode), set("loop_mode", p.LoopMode), set("djfy_code", p.DJfyCode), autoErr, endErr)
 }
 
 // SetCockpitToken replaces the party's cockpit token (rotation, D19).

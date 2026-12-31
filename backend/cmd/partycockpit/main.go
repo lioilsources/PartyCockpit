@@ -50,6 +50,9 @@ func run() error {
 		slog.Info("loaded .env", "vars", n)
 	}
 	cfg := config.Load()
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
 		return err
 	}
@@ -156,7 +159,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if !cfg.Box {
+	if !cfg.Box && !cfg.WallOnly {
 		fmt.Fprintf(os.Stderr, "\nPartyCockpit běží: otevři %s\n", srv.StartURL())
 		if cfg.PublicURL == "" {
 			fmt.Fprintf(os.Stderr, "Telefony: %s (QR na plátně tam vede)\n\n", srv.LANURL())

@@ -2,9 +2,10 @@
 // src/i18n/<lang>.json (flat keys); Czech is the source, English the fallback.
 // Plural forms are separate keys: key.zero|one|two|few|many|other, picked with Intl.PluralRules.
 // The operator Cockpit is not translated (it stays Czech).
-// Framework-free on purpose: the React Cockpit shares lib/api.ts and must not pull in Svelte.
+// Framework-free on purpose. lib/api.ts, shared with the React Cockpit and the wall, does not import it.
 import cs from '../i18n/cs.json';
 import en from '../i18n/en.json';
+import { setErrorText } from './api';
 
 export type Dict = Record<string, string>;
 
@@ -146,3 +147,9 @@ export const has = (key: string) => key in ui.dict || key in (en as Dict) || key
 
 /** Dance names come from the backend with an emoji; the move id picks the translation. */
 export const moveLabel = (id: string | undefined, fallback = '') => (id && has(`move.${id}`) ? t(`move.${id}`) : fallback);
+
+// The server sends a Czech message plus a stable `code`; the code picks the translation.
+setErrorText((status, code, message) => {
+  const key = code ? `err.${code}` : '';
+  return key && has(key) ? t(key) : (message ?? t('err.http', { status }));
+});

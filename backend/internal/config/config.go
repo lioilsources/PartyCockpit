@@ -4,6 +4,7 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"os"
 	"strconv"
@@ -79,13 +80,17 @@ type Config struct {
 	// sheet). Empty = sticker notes in the Caveat font (D16).
 	GlyphsDir string // PC_GLYPHS_DIR
 
+	// Public wall instance (D23): only the wall pages and their API exist.
+	WallOnly   bool   // PC_WALL_ONLY=1, needs PC_ADMIN_TOKEN
+	WallFooter string // PC_WALL_FOOTER, plain text under every wall, at most 160 characters
+
 	// Moderation classifier: "none" (everything waits for the operator) or "aistack" (WD14 tagger).
 	Moderation     string  // MODERATION
 	AutoApproveMax float64 // SFW_AUTO_APPROVE_MAX, NSFW score at or below which relaxed mode auto-approves
 }
 
 func Load() Config {
-	return Config{
+	c := Config{
 		Addr:                     env("PC_ADDR", ":8098"),
 		PublicURL:                strings.TrimRight(env("PC_PUBLIC_URL", ""), "/"),
 		DataDir:                  env("PC_DATA_DIR", "./data"),
@@ -125,7 +130,28 @@ func Load() Config {
 		StageScale:               flt("PC_STAGE_SCALE", 0.6),
 		Moderation:               env("MODERATION", "none"),
 		AutoApproveMax:           flt("SFW_AUTO_APPROVE_MAX", 0.15),
+		WallOnly:                 env("PC_WALL_ONLY", "") == "1",
+		WallFooter:               clip(strings.TrimSpace(env("PC_WALL_FOOTER", "")), 160),
 	}
+	if c.WallOnly {
+		c.Box = false // box mode lets a phone create the first party without the admin token
+	}
+	return c
+}
+
+// Validate refuses combinations that would be unsafe to serve.
+func (c Config) Validate() error {
+	if c.WallOnly && c.AdminToken == "" {
+		return errors.New("PC_WALL_ONLY=1 needs PC_ADMIN_TOKEN")
+	}
+	return nil
+}
+
+func clip(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
 }
 
 // cockpitUI accepts "react"; anything else is the default Svelte Cockpit.

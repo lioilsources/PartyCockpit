@@ -20,6 +20,8 @@ const (
 	// Streamer is a phone publishing live video (browser guest or MirrorBooth),
 	// authenticated by its stream key — see api/streams.go.
 	Streamer Role = "streamer"
+	// Viewer reads a wall (D23): approved cards only, sends nothing.
+	Viewer Role = "viewer"
 )
 
 // Peer identifies one WebSocket connection.
