@@ -325,3 +325,34 @@ Zadání: `Prompts/03-COCKPIT-REACT.md`.
   certifikát Cloudflare bez vlastního certifikátu na boxu. Potřebuje internet a
   `PC_TRUST_PROXY=1`, jinak mají všichni hosté přes tunel stejnou IP a narazí
   na limity. Bez internetu dál platí certifikát přes DNS (D20).
+
+## D23: Zeď deklarací (2026-12-31)
+Zadání: `Prompts/04-WALL.md`, nasazení `deploy/wall/README.md`.
+- Druhý druh party `kind = wall` ve stejné binárce: kartička (`kind = card`)
+  je fotka rukopisu, zobrazuje se bez úprav, vždy čeká na správce.
+- Zeď nekončí (ends_at +10 let), kód má 12 znaků, čtení jen s kódem,
+  schvalování jen s tokenem. Role socketu `viewer` jen čte.
+- `PC_WALL_ONLY=1`: veřejná instance bez party UI a katalogů, CSP ostře,
+  noindex. Brána je seznam povolených cest (`wallGate`), ne zakázaných: nová
+  party routa se na veřejné instanci sama neobjeví. Režim boxu vypíná, protože
+  ten pouští první party bez admin tokenu.
+- Stránky zdi mají vlastní vstup `wall.html` a vlastní bundle; zeď nemá
+  scény a velká obrazovka je `/wall/<kód>/screen` se socketem `viewer`.
+- Stránky zdi anglicky, bez rukopisných fontů; chyby podle stavu, ne textu.
+  Kvůli tomu sdílené `lib/api.ts` hlásí odpověď bez textu jako „HTTP 500“, ne česky.
+- Kód zdi je v oddělených souborech, aby šel při ostrém provozu vyříznout
+  do vlastního repa.
+- Zeď čte frontu i přes HTTP: socketů je nejvýš 8 na IP a lidé z jedné
+  kanceláře by jinak viděli prázdnou zeď. Živé aktualizace mají jen první z nich.
+- Limity na IP berou na zdi `CF-Connecting-IP`: první položku
+  `X-Forwarded-For` si klient za Cloudflare může vymyslet.
+- Fotky se dekódují po jedné (`cardMu`), aby se instance vešla do 512 MB.
+- Review řadí čekající od nejstarší: nová kartička neposune tlačítka pod prstem.
+- Zamítnutá kartička se maže 7 dní po přidání (ne po zamítnutí), takže starší
+  kartičku odebranou ze zdi vrátí „Restore“ jen do nejbližšího úklidu.
+- Odpovědi na otázky (výchozí hodnoty ze zadání, Olin je zatím nepotvrdil):
+  1. Compose na domácím serveru za Cloudflare Tunnel, hostname jen v nastavení
+     mimo repo; 2. patička „Prototype for discussion. Sample cards written by our
+     team.“; 3. témata Kindness, Courage, Family, Belonging.
+- Neověřeno: skutečný telefon a fotoaparát, skutečné rukou psané kartičky,
+  Safari, Cloudflare Tunnel, Compose stack, stovky kartiček najednou.

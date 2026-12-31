@@ -129,7 +129,8 @@
       <h1>{party.name}</h1>
       <p>Nothing appears on the wall until you approve it.</p>
       <p>
-        <a href="/wall/{code}" target="_blank" rel="noopener">Open the wall</a>
+        <a href="/wall/{code}" target="_blank" rel="noopener">Open the wall</a> ·
+        <a href="/wall/{code}/screen" target="_blank" rel="noopener">Show on a big screen</a>
         <span class={offline ? 'offline' : 'online'} role="status">{offline ? 'Reconnecting…' : 'Connected'}</span>
       </p>
     </header>
