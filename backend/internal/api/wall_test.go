@@ -411,6 +411,21 @@ func TestWallOnly(t *testing.T) {
 	}
 }
 
+func TestWallClientIPBehindCloudflare(t *testing.T) {
+	r, _ := http.NewRequest("GET", "/", nil)
+	r.RemoteAddr = "127.0.0.1:1"
+	r.Header.Set("X-Forwarded-For", "made-up, real")
+	r.Header.Set("CF-Connecting-IP", "real")
+	s := &Server{Cfg: config.Config{WallOnly: true, TrustProxy: true}}
+	if ip := s.clientIP(r); ip != "real" {
+		t.Errorf("behind Cloudflare: %q", ip)
+	}
+	s.Cfg.TrustProxy = false
+	if ip := s.clientIP(r); ip != "127.0.0.1" {
+		t.Errorf("without a trusted proxy: %q", ip)
+	}
+}
+
 func TestJanitorPurgesRejectedCards(t *testing.T) {
 	e := newWall(t, nil)
 	gid := e.guest("Mary")

@@ -1,0 +1,36 @@
+# Public wall of handwritten cards (D23), its own instance. Runbook: README.md.
+#
+#   docker compose --env-file <WALL_ENV> -f deploy/wall/docker-compose.yml up -d --build
+#
+# <WALL_ENV> lives outside the repo; it configures both this file and the container.
+name: wall
+services:
+  wall:
+    build:
+      context: ../..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    environment:
+      PC_ADDR: ":8098"
+      PC_DATA_DIR: /data
+      PC_WALL_ONLY: "1"
+      PC_TRUST_PROXY: "1"
+      PC_ADMIN_TOKEN: ${PC_ADMIN_TOKEN:?set it in the env file}
+      PC_PUBLIC_URL: ${PC_PUBLIC_URL:?https://<WALL_HOST>}
+      PC_WALL_FOOTER: ${PC_WALL_FOOTER:-}
+      RESTYLE_PROVIDER: mock
+      ANIMATE_PROVIDER: mock
+      MODERATION: none
+      GOMEMLIMIT: 400MiB
+    ports:
+      # only for the tunnel: PC_TRUST_PROXY believes the headers of whoever connects
+      - "127.0.0.1:${WALL_PORT:-8099}:8098"
+    volumes:
+      - ${WALL_DATA:?absolute path of the data directory}:/data
+    mem_limit: 512m
+networks:
+  default:
+    ipam:
+      config:
+        # a free private /24; some hosts have no default address pool left
+        - subnet: ${WALL_SUBNET:?a free private subnet}

@@ -130,7 +130,7 @@
       <p>Nothing appears on the wall until you approve it.</p>
       <p>
         <a href="/wall/{code}" target="_blank" rel="noopener">Open the wall</a>
-        <span class={offline ? 'offline' : 'offline muted'} role="status">{offline ? 'Reconnecting…' : 'Connected'}</span>
+        <span class={offline ? 'offline' : 'online'} role="status">{offline ? 'Reconnecting…' : 'Connected'}</span>
       </p>
     </header>
     {#if error}<p class="error" role="alert">{error}</p>{/if}

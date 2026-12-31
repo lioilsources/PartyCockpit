@@ -55,10 +55,14 @@ img {
   color: var(--wall-muted);
   font-size: 0.9rem;
 }
-.offline {
+.offline,
+.online {
   margin-left: 0.6em;
   color: var(--wall-accent);
   font-size: 0.9rem;
+}
+.online {
+  color: var(--wall-muted);
 }
 .error {
   color: var(--wall-accent);
@@ -323,6 +327,9 @@ article {
   border: 1px solid var(--wall-line);
   border-radius: 10px;
   background: var(--wall-card);
+}
+article > .stack {
+  align-content: start;
 }
 article p {
   overflow-wrap: anywhere;
