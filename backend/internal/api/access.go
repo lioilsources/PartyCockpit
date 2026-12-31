@@ -51,7 +51,11 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	sendPartyFile(w, r, filepath.Join(s.partyDir(code), name))
+	path := filepath.Join(s.partyDir(code), name)
+	if p.Kind == store.KindWall && r.URL.Query().Get("size") == "small" {
+		path = s.smallCard(path)
+	}
+	sendPartyFile(w, r, path)
 }
 
 // guestFile: a guest's own files in any state (their pending restyle, a failed one).

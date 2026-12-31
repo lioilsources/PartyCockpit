@@ -30,6 +30,7 @@ const (
 	maxCardsPerGuest   = 5
 	maxCardsPerMinute  = 2
 	maxCardBytes       = 8 << 20
+	smallCardSide      = 640 // two columns on a phone, a fifth of a desktop, both on a sharp display
 	rejectedCardMaxAge = 7 * 24 * time.Hour
 )
 
@@ -267,6 +268,41 @@ func (s *Server) setCardTheme(w http.ResponseWriter, r *http.Request, p store.Pa
 	w.WriteHeader(204)
 }
 
+// smallCardPath is where the smaller copy of a card for the grid is kept. It is no asset
+// of its own, so /files never serves it by name.
+func smallCardPath(path string) string { return path + ".small" }
+
+// smallCard returns the path of the smaller copy, made on the first request. The wall
+// shows dozens of cards at once; full photos (0.5 MB each) take seconds on a home uplink.
+// Any trouble falls back to the full photo.
+func (s *Server) smallCard(path string) string {
+	small := smallCardPath(path)
+	if _, err := os.Stat(small); err == nil {
+		return small
+	}
+	s.cardMu.Lock()
+	defer s.cardMu.Unlock()
+	if _, err := os.Stat(small); err == nil {
+		return small
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return path
+	}
+	out, err := providers.Shrink(raw, smallCardSide)
+	if err == nil {
+		// readers must never see half a file
+		if err = os.WriteFile(small+".tmp", out, 0o644); err == nil {
+			err = os.Rename(small+".tmp", small)
+		}
+	}
+	if err != nil {
+		slog.Error("small card", "err", err)
+		return path
+	}
+	return small
+}
+
 // purgeRejectedCards (janitor): a refused photo is not kept.
 func (s *Server) purgeRejectedCards(ctx context.Context) {
 	cards, err := s.Store.DeleteRejectedCards(ctx, rejectedCardMaxAge)
@@ -279,6 +315,7 @@ func (s *Server) purgeRejectedCards(ctx context.Context) {
 		if err := os.Remove(filepath.Join(s.partyDir(a.PartyCode), a.File)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			slog.Error("janitor card file", "asset", a.ID, "err", err)
 		}
+		os.Remove(smallCardPath(filepath.Join(s.partyDir(a.PartyCode), a.File)))
 		walls[a.PartyCode] = true
 	}
 	for code := range walls {

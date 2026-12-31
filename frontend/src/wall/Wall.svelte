@@ -2,8 +2,9 @@
   import { onDestroy } from 'svelte';
   import QRCode from 'qrcode';
   import { fileUrl } from '../lib/types';
+  import Share from './Share.svelte';
   import { WallFeed } from './feed.svelte';
-  import { NO_WALL, cardAlt, themeOf, tilt } from './shared';
+  import { NO_WALL, cardAlt, smallUrl, themeOf, tilt } from './shared';
 
   let { code }: { code: string } = $props();
 
@@ -12,9 +13,13 @@
   onDestroy(() => feed.close());
 
   let theme = $state('');
-  let openId = $state('');
+  // a shared card arrives as /wall/<code>#<card id>
+  let openId = $state(location.hash.slice(1));
   let dialog = $state<HTMLDialogElement>();
   let qr = $state('');
+
+  // svelte-ignore state_referenced_locally
+  const wallUrl = `${location.origin}/wall/${code}`;
 
   const used = $derived((feed.party?.themes ?? []).filter((t) => feed.cards.some((c) => c.meta.theme === t)));
   const active = $derived(used.includes(theme) ? theme : '');
@@ -39,6 +44,11 @@
     const next = shown[index + by];
     if (next) openId = next.id;
   }
+  function closed() {
+    openId = '';
+    // or a reload would open the shared card again
+    if (location.hash) history.replaceState(null, '', location.pathname);
+  }
   function onkeydown(e: KeyboardEvent) {
     if (e.key === 'ArrowLeft') step(-1);
     else if (e.key === 'ArrowRight') step(1);
@@ -57,7 +67,10 @@
           {feed.cards.length === 1 ? '1 declaration' : `${feed.cards.length} declarations`}
           {#if feed.offline}<span class="offline" role="status">Reconnecting…</span>{/if}
         </p>
-        <a class="btn" href="/wall/{code}/add">Add your declaration</a>
+        <div class="row actions">
+          <a class="btn" href="/wall/{code}/add">Add your declaration</a>
+          <Share url={wallUrl} title={feed.party.name} label="Share this wall" />
+        </div>
       </div>
       {#if qr}
         <figure class="qr">
@@ -80,7 +93,7 @@
       <div class="grid">
         {#each shown as c (c.id)}
           <button class="card" class:fresh={feed.fresh.includes(c.id)} style:--tilt={tilt(c.id)} onclick={() => (openId = c.id)}>
-            <img src={fileUrl(code, c.file)} alt={cardAlt(c)} width={c.meta.w} height={c.meta.h} loading="lazy" />
+            <img src={smallUrl(code, c.file)} alt={cardAlt(c)} width={c.meta.w} height={c.meta.h} loading="lazy" />
             {#if c.meta.nickname}<span>{c.meta.nickname}</span>{/if}
           </button>
         {/each}
@@ -100,7 +113,7 @@
 <dialog
   bind:this={dialog}
   aria-label="Declaration"
-  onclose={() => (openId = '')}
+  onclose={closed}
   onclick={(e) => e.target === dialog && dialog?.close()}
   {onkeydown}
 >
@@ -116,6 +129,7 @@
         <button class="btn plain" onclick={() => dialog?.close()}>Close</button>
         <button class="btn plain" disabled={index <= 0} onclick={() => step(-1)}>Previous</button>
         <button class="btn plain" disabled={index >= shown.length - 1} onclick={() => step(1)}>Next</button>
+        <Share url={`${wallUrl}#${current.id}`} title={feed.party?.name ?? ''} />
       </div>
     </div>
   {/if}

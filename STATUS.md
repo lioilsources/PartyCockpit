@@ -152,6 +152,7 @@ musí být na VM), Windows build na skutečném Windows, Cloudflare Tunnel.
 | W1 zeď, W2 přidání z telefonu, W3 schvalování | ✅ Chrome |
 | W4 `deploy/wall` (Compose, runbook) | ✅ nasazeno 31. 12. 2026 |
 | W5 velká obrazovka `/wall/<kód>/screen` | ✅ Chrome |
+| sdílení zdi a kartičky, zmenšené fotky v mřížce (2027-01-01) | ✅ testy, Chrome |
 
 Ověřeno na mock instanci s `PC_WALL_ONLY=1` v Chrome (telefon 390×844 emulovaný, desktop):
 filtr témat, dialog, nahrání fotky, schválení živě na zdi, změna tématu, odebrání a obnovení,
